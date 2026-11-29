@@ -92,6 +92,20 @@ export async function fetchAssignment(
   return res.data;
 }
 
+export async function updateAssignmentTitle(
+  id: string,
+  title: string
+): Promise<{
+  assignment: Assignment;
+}> {
+  const res = await createApiClient().patch(
+    `/api/assignments/${id}`,
+    { title }
+  );
+
+  return res.data;
+}
+
 export async function deleteAssignment(
   id: string
 ): Promise<void> {

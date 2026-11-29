@@ -24,6 +24,11 @@ import { useAssessmentStore } from '@/store/assessmentStore'
 import { QuestionType } from '@/types'
 
 const schema = z.object({
+  title: z
+    .string()
+    .max(200)
+    .optional(),
+
   dueDate: z.string().min(1),
 
   subject: z.string().optional(),
@@ -96,6 +101,7 @@ export default function CreateAssignmentPage() {
     resolver: zodResolver(schema),
 
     defaultValues: {
+      title: '',
       dueDate: '',
       subject: '',
       instructions: '',
@@ -119,11 +125,21 @@ export default function CreateAssignmentPage() {
             await uploadFile(file)
 
           setUploadedFile(res.file)
+
+          // Auto-fill title from filename if user hasn't typed one yet
+          const currentTitle = form.getValues('title')?.trim()
+          if (!currentTitle && res.file?.originalName) {
+            const derivedTitle = res.file.originalName
+              .replace(/\.[^/.]+$/, '')
+              .replace(/[-_]+/g, ' ')
+              .trim()
+            form.setValue('title', derivedTitle)
+          }
         } finally {
           setUploading(false)
         }
       },
-      [setUploadedFile]
+      [setUploadedFile, form]
     )
 
   const totalQuestions = rows.reduce(
@@ -145,12 +161,23 @@ export default function CreateAssignmentPage() {
     setSubmitting(true)
 
     try {
+      const fileTitle = uploadedFile?.originalName
+        ? uploadedFile.originalName
+            .replace(/\.[^/.]+$/, '')
+            .replace(/[-_]+/g, ' ')
+            .trim()
+        : ''
+
+      const resolvedTitle =
+        data.title?.trim() ||
+        fileTitle ||
+        data.subject?.trim() ||
+        'Untitled Assignment'
+
       const res =
         await createAssignment(
           {
-            title:
-              data.subject ||
-              'Untitled Assignment',
+            title: resolvedTitle,
 
             dueDate: data.dueDate,
 
@@ -288,6 +315,40 @@ export default function CreateAssignmentPage() {
             </p>
           </div>
 
+          {/* Assignment Title */}
+          <div>
+
+            <label
+              className="
+                mb-2
+                block
+                text-[12px]
+                font-semibold
+                text-[#2A2A2A]
+              "
+            >
+              Assignment Title
+            </label>
+
+            <input
+              type="text"
+              placeholder="e.g. Data Structures Mid-Term Exam"
+              {...form.register('title')}
+              className="
+                h-[42px]
+                w-full
+                rounded-full
+                border
+                border-[#E2E2E2]
+                bg-white
+                px-4
+                text-[13px]
+                outline-none
+                placeholder:text-[#B0B0B0]
+              "
+            />
+          </div>
+
           {/* Upload */}
           <div
             className="
@@ -328,11 +389,12 @@ export default function CreateAssignmentPage() {
                 text-[#A0A0A0]
               "
             >
-              JPEG, PNG, upto 10MB
+              PDF, TXT, upto 10MB
             </p>
 
             <label
               className="
+                mt-3
                 inline-flex
                 cursor-pointer
                 items-center
@@ -358,8 +420,14 @@ export default function CreateAssignmentPage() {
             </label>
 
             {uploading && (
-              <p className="text-[12px] text-[#7A7A7A]">
+              <p className="mt-2 text-[12px] text-[#7A7A7A]">
                 Uploading...
+              </p>
+            )}
+
+            {!uploading && uploadedFile?.originalName && (
+              <p className="mt-2 text-[12px] font-medium text-[#2A2A2A]">
+                Attached: {uploadedFile.originalName}
               </p>
             )}
           </div>
@@ -371,8 +439,8 @@ export default function CreateAssignmentPage() {
               text-[#9A9A9A]
             "
           >
-            Upload images of your preferred
-            document/image
+            Upload your reference document
+            or syllabus
           </p>
 
           {/* Due Date */}

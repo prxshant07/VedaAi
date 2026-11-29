@@ -57,20 +57,24 @@ async function processAssessmentJob(job: Job<AssessmentJobData>): Promise<void> 
 
   // Save to MongoDB
   const generationTimeMs = Date.now() - startTime;
-  const paper = await GeneratedPaper.create({
-    assignmentId,
-    title: parsedPaper.title,
-    sections: parsedPaper.sections,
-    totalMarks,
-    totalQuestions,
-    generatedAt: new Date(),
-    metadata: {
-      model: process.env.OPENAI_MODEL || 'gpt-4o',
-      promptTokens: aiResult.promptTokens,
-      completionTokens: aiResult.completionTokens,
-      generationTimeMs,
+  const paper = await GeneratedPaper.findOneAndUpdate(
+    { assignmentId },
+    {
+      assignmentId,
+      title: parsedPaper.title,
+      sections: parsedPaper.sections,
+      totalMarks,
+      totalQuestions,
+      generatedAt: new Date(),
+      metadata: {
+        model: process.env.OPENAI_MODEL || 'gpt-4o',
+        promptTokens: aiResult.promptTokens,
+        completionTokens: aiResult.completionTokens,
+        generationTimeMs,
+      },
     },
-  });
+    { upsert: true, new: true }
+  );
 
   // Update assignment status
   await Assignment.findByIdAndUpdate(assignmentId, { status: 'completed' });

@@ -41,9 +41,22 @@ const schema = z.object({
 
 type FormValues = z.infer<typeof schema>
 
+const QUESTION_TYPE_OPTIONS: {
+  label: string
+  type: QuestionType
+}[] = [
+  { label: 'Multiple Choice Questions', type: 'mcq' },
+  { label: 'Short Questions', type: 'short' },
+  { label: 'Long Answer Questions', type: 'long' },
+  { label: 'True / False Questions', type: 'true_false' },
+  { label: 'Diagram/Graph-Based Questions', type: 'long' },
+  { label: 'Numerical Problems', type: 'short' },
+]
+
 type QuestionRow = {
   id: number
   label: string
+  type: QuestionType
   questions: number
   marks: number
 }
@@ -68,34 +81,88 @@ export default function CreateAssignmentPage() {
   >([
     {
       id: 1,
-      label:
-        'Multiple Choice Questions',
+      label: 'Multiple Choice Questions',
+      type: 'mcq',
       questions: 4,
       marks: 1,
     },
-
     {
       id: 2,
       label: 'Short Questions',
+      type: 'short',
       questions: 3,
       marks: 2,
     },
-
     {
       id: 3,
-      label:
-        'Diagram/Graph-Based Questions',
+      label: 'Diagram/Graph-Based Questions',
+      type: 'long',
       questions: 5,
       marks: 5,
     },
-
     {
       id: 4,
       label: 'Numerical Problems',
+      type: 'short',
       questions: 5,
       marks: 5,
     },
   ])
+
+  const updateRowCount = (
+    id: number,
+    field: 'questions' | 'marks',
+    delta: number
+  ) => {
+    setRows((prev) =>
+      prev.map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              [field]: Math.max(1, row[field] + delta),
+            }
+          : row
+      )
+    )
+  }
+
+  const updateRowType = (id: number, label: string) => {
+    const matched = QUESTION_TYPE_OPTIONS.find((opt) => opt.label === label)
+    setRows((prev) =>
+      prev.map((row) =>
+        row.id === id
+          ? {
+              ...row,
+              label,
+              type: matched?.type ?? 'short',
+            }
+          : row
+      )
+    )
+  }
+
+  const addRow = () => {
+    const usedLabels = new Set(rows.map((r) => r.label))
+    const nextOption =
+      QUESTION_TYPE_OPTIONS.find((opt) => !usedLabels.has(opt.label)) ||
+      QUESTION_TYPE_OPTIONS[0]
+
+    setRows((prev) => [
+      ...prev,
+      {
+        id: Date.now(),
+        label: nextOption.label,
+        type: nextOption.type,
+        questions: 2,
+        marks: 2,
+      },
+    ])
+  }
+
+  const removeRow = (id: number) => {
+    if (rows.length <= 1) return
+    setRows((prev) => prev.filter((row) => row.id !== id))
+  }
 
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -126,7 +193,6 @@ export default function CreateAssignmentPage() {
 
           setUploadedFile(res.file)
 
-          // Auto-fill title from filename if user hasn't typed one yet
           const currentTitle = form.getValues('title')?.trim()
           if (!currentTitle && res.file?.originalName) {
             const derivedTitle = res.file.originalName
@@ -174,6 +240,24 @@ export default function CreateAssignmentPage() {
         data.subject?.trim() ||
         'Untitled Assignment'
 
+      const activeQuestionTypes = Array.from(
+        new Set(rows.map((row) => row.type))
+      ) as QuestionType[]
+
+      const sectionBreakdown = rows
+        .map(
+          (r) =>
+            `${r.label}: ${r.questions} questions (${r.marks} marks each)`
+        )
+        .join('; ')
+
+      const combinedInstructions = [
+        data.instructions?.trim(),
+        `Structure: ${sectionBreakdown}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+
       const res =
         await createAssignment(
           {
@@ -184,16 +268,16 @@ export default function CreateAssignmentPage() {
             subject:
               data.subject ?? '',
 
-            instructions:
-              data.instructions ?? '',
+            instructions: combinedInstructions,
 
             totalQuestions,
 
             totalMarks,
 
-            questionTypes: [
-              'mcq',
-            ] as QuestionType[],
+            questionTypes:
+              activeQuestionTypes.length > 0
+                ? activeQuestionTypes
+                : (['mcq'] as QuestionType[]),
 
             difficultyDistribution: {
               easy: 33,
@@ -545,15 +629,37 @@ export default function CreateAssignmentPage() {
                       px-4
                     "
                   >
+                    <select
+                      value={row.label}
+                      onChange={(e) =>
+                        updateRowType(row.id, e.target.value)
+                      }
+                      className="
+                        w-full
+                        cursor-pointer
+                        bg-transparent
+                        text-[12px]
+                        text-[#2A2A2A]
+                        outline-none
+                      "
+                    >
+                      {QUESTION_TYPE_OPTIONS.map((opt) => (
+                        <option key={opt.label} value={opt.label}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
 
-                    <span className="text-[12px] text-[#2A2A2A]">
-                      {row.label}
-                    </span>
-
-                    <X
-                      size={13}
-                      className="text-[#A0A0A0]"
-                    />
+                    {rows.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeRow(row.id)}
+                        aria-label="Remove question type"
+                        className="ml-2 text-[#A0A0A0] hover:text-[#2A2A2A]"
+                      >
+                        <X size={13} />
+                      </button>
+                    )}
                   </div>
 
                   {/* Questions */}
@@ -562,17 +668,35 @@ export default function CreateAssignmentPage() {
                       flex
                       h-[38px]
                       items-center
-                      justify-center
+                      justify-between
                       rounded-full
                       bg-white
+                      px-3
                       text-[12px]
                     "
                   >
-                    -
-                    <span className="mx-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRowCount(row.id, 'questions', -1)
+                      }
+                      disabled={row.questions <= 1}
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-[#2A2A2A] hover:bg-[#F0F0F0] disabled:opacity-35"
+                    >
+                      -
+                    </button>
+                    <span>
                       {row.questions}
                     </span>
-                    +
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRowCount(row.id, 'questions', 1)
+                      }
+                      className="flex h-6 w-6 items-center justify-center rounded-full text-[#2A2A2A] hover:bg-[#F0F0F0]"
+                    >
+                      +
+                    </button>
                   </div>
 
                   {/* Marks */}
@@ -581,17 +705,35 @@ export default function CreateAssignmentPage() {
                       flex
                       h-[38px]
                       items-center
-                      justify-center
+                      justify-between
                       rounded-full
                       bg-white
+                      px-2.5
                       text-[12px]
                     "
                   >
-                    -
-                    <span className="mx-3">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRowCount(row.id, 'marks', -1)
+                      }
+                      disabled={row.marks <= 1}
+                      className="flex h-5 w-5 items-center justify-center rounded-full text-[#2A2A2A] hover:bg-[#F0F0F0] disabled:opacity-35"
+                    >
+                      -
+                    </button>
+                    <span>
                       {row.marks}
                     </span>
-                    +
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateRowCount(row.id, 'marks', 1)
+                      }
+                      className="flex h-5 w-5 items-center justify-center rounded-full text-[#2A2A2A] hover:bg-[#F0F0F0]"
+                    >
+                      +
+                    </button>
                   </div>
                 </div>
               ))}
@@ -600,6 +742,7 @@ export default function CreateAssignmentPage() {
             {/* Add */}
             <button
               type="button"
+              onClick={addRow}
               className="
                 mt-4
                 flex
@@ -607,6 +750,7 @@ export default function CreateAssignmentPage() {
                 gap-2
                 text-[12px]
                 text-[#2A2A2A]
+                hover:opacity-80
               "
             >
 
@@ -701,6 +845,7 @@ export default function CreateAssignmentPage() {
 
           <button
             type="button"
+            onClick={() => router.back()}
             className="
               inline-flex
               h-[40px]

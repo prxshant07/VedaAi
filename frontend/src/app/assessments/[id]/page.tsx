@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useParams } from 'next/navigation'
 import Link from 'next/link'
 
@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   RotateCcw,
   Download,
+  Pencil,
 } from 'lucide-react'
 
 import { useAssessmentStore } from '@/store/assessmentStore'
@@ -17,6 +18,7 @@ import {
   fetchAssessmentByAssignment,
   regenerateAssessment,
   downloadPDF,
+  updateAssignmentTitle,
 } from '@/lib/api'
 
 import { useGenerationSocket } from '@/hooks/useGenerationSocket'
@@ -287,6 +289,16 @@ export default function AssignmentPage() {
   const fetchedRef =
     useRef<string | null>(null)
 
+  const [isEditingTitle, setIsEditingTitle] = useState(false)
+  const [draftTitle, setDraftTitle] = useState('')
+  const [savingTitle, setSavingTitle] = useState(false)
+
+  useEffect(() => {
+    if (currentAssignment?.title) {
+      setDraftTitle(currentAssignment.title)
+    }
+  }, [currentAssignment?.title])
+
   useEffect(() => {
     if (
       !assignmentId ||
@@ -391,6 +403,35 @@ export default function AssignmentPage() {
     resetGeneration,
   ])
 
+  const handleSaveTitle = async () => {
+    const trimmed = draftTitle.trim()
+    const currentTitle = currentAssignment?.title || ''
+    setIsEditingTitle(false)
+
+    if (!trimmed || trimmed === currentTitle || trimmed.length < 3 || !assignmentId) {
+      setDraftTitle(currentTitle)
+      return
+    }
+
+    setSavingTitle(true)
+    try {
+      const res = await updateAssignmentTitle(assignmentId, trimmed)
+      if (res?.assignment) {
+        setCurrentAssignment(res.assignment)
+      } else if (currentAssignment) {
+        setCurrentAssignment({ ...currentAssignment, title: trimmed })
+      }
+      if (currentPaper) {
+        setCurrentPaper({ ...currentPaper, title: trimmed })
+      }
+    } catch (err) {
+      console.error('Rename failed:', err)
+      setDraftTitle(currentTitle)
+    } finally {
+      setSavingTitle(false)
+    }
+  }
+
   const handleRegenerate =
     async () => {
       try {
@@ -449,16 +490,75 @@ export default function AssignmentPage() {
             Assignments
           </Link>
 
-          <h1
-            className="
-              text-[16px]
-              font-[700]
-              text-[#111]
-            "
-          >
-            {currentAssignment?.title ||
-              'Assignment'}
-          </h1>
+          {isEditingTitle ? (
+            <input
+              type="text"
+              value={draftTitle}
+              autoFocus
+              disabled={savingTitle}
+              onChange={(e) => setDraftTitle(e.target.value)}
+              onBlur={handleSaveTitle}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') handleSaveTitle()
+                if (e.key === 'Escape') {
+                  setDraftTitle(currentAssignment?.title || '')
+                  setIsEditingTitle(false)
+                }
+              }}
+              className="
+                rounded-lg
+                border
+                border-[#D5D5D2]
+                bg-white
+                px-2.5
+                py-1
+                text-[16px]
+                font-[700]
+                text-[#111]
+                outline-none
+                focus:border-[#111]
+              "
+            />
+          ) : (
+            <div className="group flex items-center gap-2">
+              <h1
+                onClick={() => {
+                  if (currentAssignment) setIsEditingTitle(true)
+                }}
+                title="Click to rename assignment"
+                className="
+                  cursor-pointer
+                  text-[16px]
+                  font-[700]
+                  text-[#111]
+                  hover:opacity-75
+                "
+              >
+                {currentAssignment?.title ||
+                  'Assignment'}
+              </h1>
+
+              {currentAssignment && (
+                <button
+                  type="button"
+                  onClick={() => setIsEditingTitle(true)}
+                  aria-label="Rename assignment"
+                  className="
+                    rounded-md
+                    p-1
+                    text-[#888]
+                    opacity-0
+                    transition-opacity
+                    hover:bg-[#F0EFE8]
+                    hover:text-[#111]
+                    group-hover:opacity-100
+                  "
+                >
+                  <Pencil size={13} />
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         {currentPaper && (

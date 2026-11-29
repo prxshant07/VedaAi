@@ -13,6 +13,7 @@ import { useAssessmentStore } from '@/store/assessmentStore'
 import {
   fetchAssignments,
   deleteAssignment,
+  updateAssignmentTitle,
 } from '@/lib/api'
 
 import { EmptyState } from '@/components/ui/empty-state'
@@ -56,6 +57,26 @@ export default function AssignmentsPage() {
     } catch (err) {
       console.error(
         'Delete failed:',
+        err
+      )
+    }
+  }
+
+  const handleRename = async (
+    id: string,
+    newTitle: string
+  ) => {
+    try {
+      await updateAssignmentTitle(id, newTitle)
+
+      setAssignments(
+        assignments.map((a) =>
+          a._id === id ? { ...a, title: newTitle } : a
+        )
+      )
+    } catch (err) {
+      console.error(
+        'Rename failed:',
         err
       )
     }
@@ -172,8 +193,9 @@ export default function AssignmentsPage() {
                 createdAt={assignment.createdAt}
                 dueDate={assignment.dueDate}
 
-                /* DELETE HANDLER */
+                /* DELETE & RENAME HANDLERS */
                 onDelete={handleDelete}
+                onRename={handleRename}
 
                 status={
                   assignment.status ===

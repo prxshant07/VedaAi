@@ -3,33 +3,48 @@ import { v4 as uuidv4 } from 'uuid';
 
 // Zod schemas for validation
 const QuestionTypeSchema = z.preprocess(
-  (val) => {
+  (val: unknown) => {
     if (typeof val !== 'string') return val;
     const normalized = val.toLowerCase().trim().replace(/[\s-]+/g, '_');
     const aliasMap: Record<string, string> = {
       short_answer: 'short',
       short_answers: 'short',
       short_question: 'short',
+      short_questions: 'short',
+      numerical: 'short',
+      numerical_problem: 'short',
+      numerical_problems: 'short',
+      problem_solving: 'short',
+      fill_in_the_blank: 'short',
+      fill_in_the_blanks: 'short',
       long_answer: 'long',
       long_answers: 'long',
       long_question: 'long',
+      long_questions: 'long',
       descriptive: 'long',
       essay: 'long',
+      diagram: 'long',
+      diagram_based: 'long',
+      graph_based: 'long',
+      'diagram/graph_based': 'long',
       multiple_choice: 'mcq',
       multiple_choice_question: 'mcq',
+      multiple_choice_questions: 'mcq',
       mcqs: 'mcq',
       true_or_false: 'true_false',
       'true/false': 'true_false',
       boolean: 'true_false',
       tf: 'true_false',
     };
-    return aliasMap[normalized] ?? normalized;
+    if (aliasMap[normalized]) return aliasMap[normalized];
+    if (['mcq', 'short', 'long', 'true_false'].includes(normalized)) return normalized;
+    return 'long';
   },
   z.enum(['mcq', 'short', 'long', 'true_false'])
 );
 
 const DifficultySchema = z.preprocess(
-  (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
+  (val: unknown) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
   z.enum(['easy', 'medium', 'hard'])
 );
 

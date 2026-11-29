@@ -2,8 +2,36 @@ import { z } from 'zod';
 import { v4 as uuidv4 } from 'uuid';
 
 // Zod schemas for validation
-const QuestionTypeSchema = z.enum(['mcq', 'short', 'long', 'true_false']);
-const DifficultySchema = z.enum(['easy', 'medium', 'hard']);
+const QuestionTypeSchema = z.preprocess(
+  (val) => {
+    if (typeof val !== 'string') return val;
+    const normalized = val.toLowerCase().trim().replace(/[\s-]+/g, '_');
+    const aliasMap: Record<string, string> = {
+      short_answer: 'short',
+      short_answers: 'short',
+      short_question: 'short',
+      long_answer: 'long',
+      long_answers: 'long',
+      long_question: 'long',
+      descriptive: 'long',
+      essay: 'long',
+      multiple_choice: 'mcq',
+      multiple_choice_question: 'mcq',
+      mcqs: 'mcq',
+      true_or_false: 'true_false',
+      'true/false': 'true_false',
+      boolean: 'true_false',
+      tf: 'true_false',
+    };
+    return aliasMap[normalized] ?? normalized;
+  },
+  z.enum(['mcq', 'short', 'long', 'true_false'])
+);
+
+const DifficultySchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.toLowerCase().trim() : val),
+  z.enum(['easy', 'medium', 'hard'])
+);
 
 const QuestionSchema = z.object({
   id: z.string().optional().default(() => uuidv4()),
